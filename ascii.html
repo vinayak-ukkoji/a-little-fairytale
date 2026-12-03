@@ -141,21 +141,46 @@ function drawSource(t){
     ic.width=d; ic.height=d;
     ic.getContext('2d').drawImage(src, cx-ir, cy-ir, d, d, 0, 0, d, d);   // original iris + pupil + catchlight
     const ix = cx + g.x*rx*GAZE.x, iy = cy + g.y*ry*GAZE.y;
+    // 1) erase the iris with the eye-white sampled from THIS eye of the photo (brightest pixels outside the iris)
+    const x0=Math.floor(cx-rx-2), y0=Math.floor(cy-ry-2), RW=Math.ceil(2*rx+4), RH=Math.ceil(2*ry+4);
+    const reg=sctx.getImageData(x0,y0,RW,RH), px=reg.data;
+    const inEye=(X,Y)=>{ const ex=(X-cx)/rx, ey=(Y-cy)/ry; return ex*ex+ey*ey<=1; };
+    const px0=new Uint8ClampedArray(px);
+    const pick=(X0,X1,Y)=>{            // brightest eye-white pixel in a short window (skips dark lashes/liner)
+      let best=null, bl=-1;
+      for (let X=Math.min(X0,X1); X<=Math.max(X0,X1); X++){
+        if (!inEye(X,Y)) continue;
+        const xx=X-x0, yy=Y-y0; if (xx<0||xx>=RW||yy<0||yy>=RH) continue;
+        const k=(yy*RW+xx)*4, l=0.3*px0[k]+0.59*px0[k+1]+0.11*px0[k+2];
+        if (l>bl){ bl=l; best=[px0[k],px0[k+1],px0[k+2]]; }
+      }
+      return best;
+    };
+    for (let Y=Math.floor(cy-ir-2); Y<=Math.ceil(cy+ir+2); Y++){
+      const dy=Y-cy, rr=ir+2; if (Math.abs(dy)>rr) continue;
+      const half=Math.sqrt(rr*rr-dy*dy);
+      let L=pick(Math.round(cx-half-7),Math.round(cx-half-1),Y), R=pick(Math.round(cx+half+1),Math.round(cx+half+7),Y);
+      if (!L && !R) continue; if (!L) L=R; if (!R) R=L;
+      for (let X=Math.floor(cx-half); X<=Math.ceil(cx+half); X++){
+        if (!inEye(X,Y)) continue;
+        const t=(X-(cx-half))/Math.max(1,2*half), k=((Y-y0)*RW+(X-x0))*4;
+        if (X-x0<0||X-x0>=RW||Y-y0<0||Y-y0>=RH) continue;
+        for (let j=0;j<3;j++) px[k+j]=L[j]+(R[j]-L[j])*t;
+      }
+    }
+    sctx.putImageData(reg,x0,y0);
+    // 2) put the real iris back at the gaze spot, kept inside the eye opening
     sctx.save();
     sctx.beginPath(); sctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2); sctx.clip();
-    // eye white, shaded toward the corners
-    const gr = sctx.createRadialGradient(cx,cy,ry*0.3,cx,cy,rx);
-    gr.addColorStop(0,S.sclera); gr.addColorStop(.6,S.sclera); gr.addColorStop(1,'rgba(90,60,55,1)');
-    sctx.fillStyle=gr; sctx.fillRect(cx-rx,cy-ry,rx*2,ry*2);
-    // iris, clipped to a circle
-    sctx.save();
-    sctx.beginPath(); sctx.arc(ix,iy,ir*0.98,0,Math.PI*2); sctx.clip();
+    sctx.beginPath(); sctx.arc(ix,iy,ir*0.97,0,Math.PI*2); sctx.clip();
     sctx.drawImage(ic, ix-ir, iy-ir);
     sctx.restore();
-    // upper lid shadow over the top of the eye
-    const lg = sctx.createLinearGradient(0,cy-ry,0,cy+ry*0.2);
-    lg.addColorStop(0,'rgba(40,22,18,.75)'); lg.addColorStop(1,'rgba(40,22,18,0)');
-    sctx.fillStyle=lg; sctx.fillRect(cx-rx,cy-ry,rx*2,ry*1.2);
+    // 3) soft upper-lid shadow so the iris tucks under the lid like in the photo
+    sctx.save();
+    sctx.beginPath(); sctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2); sctx.clip();
+    const lg = sctx.createLinearGradient(0,cy-ry,0,cy-ry*0.1);
+    lg.addColorStop(0,'rgba(45,28,22,.55)'); lg.addColorStop(1,'rgba(45,28,22,0)');
+    sctx.fillStyle=lg; sctx.fillRect(cx-rx,cy-ry,rx*2,ry);
     sctx.restore();
   });
 }
