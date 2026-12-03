@@ -37,10 +37,6 @@
 <body class="light">
 <div class="hint" id="hint">move your cursor — she's watching 👀</div>
 <div id="stage"><canvas id="c"></canvas></div>
-<div class="bar">
-  <button id="save">⬇ Save PNG</button>
-</div>
-
 <script>
 // ---------- config ----------
 const EYES = [{x:.400,y:.296},{x:.522,y:.281}];   // iris centres in the photo (fractions)
@@ -65,12 +61,7 @@ let eyeGaze = [{x:0,y:0},{x:0,y:0}];   // smoothed gaze offsets (fractions of im
 // ---------- UI ----------
 function buildButtons(){}
 
-document.getElementById('save').onclick = () => {
-  render(performance.now());
-  const o=document.createElement('canvas'); o.width=cv.width; o.height=cv.height; const oc=o.getContext('2d');
-  oc.fillStyle='#2a2a3a'; oc.fillRect(0,0,o.width,o.height); oc.drawImage(cv,0,0);
-  const a=document.createElement('a'); a.download='ascii-portrait.png'; a.href=o.toDataURL('image/png'); a.click();
-};
+
 
 // ---------- load / layout ----------
 function load(){
