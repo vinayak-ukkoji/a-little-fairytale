@@ -39,9 +39,10 @@
 
 <script>
 // ---------- config ----------
+const EYES = [{x:.400,y:.296},{x:.522,y:.281}];   // iris centres in the photo (fractions)
 const SOURCES = {
-  photo: { label:'Portrait', src:'her.jpg',      eyes:[{x:.396,y:.296},{x:.522,y:.283}], rx:.040, ry:.024 },
-  deco:  { label:'Art Deco', src:'her-deco.jpg', eyes:[{x:.376,y:.284},{x:.527,y:.281}], rx:.040, ry:.024 },
+  photo: { label:'Portrait', src:'her.jpg',      eyes:EYES, rx:.033, ry:.0145, ir:.019, sclera:'#cdbfb8' },
+  deco:  { label:'Art Deco', src:'her-deco.jpg', eyes:EYES, rx:.033, ry:.0145, ir:.019, sclera:'#dcc8b0' },
 };
 const MODES = { mono:'White', green:'Matrix', pink:'Pink', color:'Colour' };
 const RAMP = " .,:;i1tfLCG08@";
@@ -51,6 +52,7 @@ let srcKey='photo', mode='color', img=null, S=null;
 let cols, rows, cw, ch, W, H;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const src = document.createElement('canvas'), sctx = src.getContext('2d', {willReadFrequently:true});
+const ic = document.createElement('canvas');
 const small = document.createElement('canvas'), smctx = small.getContext('2d', {willReadFrequently:true});
 
 const mouse = { x:null, y:null, active:false, last:0 };
@@ -138,18 +140,29 @@ function drawSource(t){
   const w=src.width, h=src.height;
   sctx.drawImage(img, VIEW.x0*img.naturalWidth, VIEW.y0*img.naturalHeight, VIEW.w*img.naturalWidth, VIEW.h*img.naturalHeight, 0,0,w,h);
   const EV = eyesView();
-  // repaint each eye: light sclera + a dark iris that slides toward the gaze
+  // move the REAL iris from the photo: lift it out, repaint the eye white, put the iris back at the gaze spot
   EV.forEach((e,i)=>{
-    const g=eyeGaze[i], cx=e.x*w, cy=e.y*h, rx=S.rx/VIEW.w*w*1.15, ry=S.ry/VIEW.h*h*1.1;
+    const g=eyeGaze[i], cx=e.x*w, cy=e.y*h;
+    const rx=S.rx/VIEW.w*w, ry=S.ry/VIEW.h*h, ir=S.ir/VIEW.w*w;
+    const d=Math.ceil(ir*2);
+    ic.width=d; ic.height=d;
+    ic.getContext('2d').drawImage(src, cx-ir, cy-ir, d, d, 0, 0, d, d);   // original iris + pupil + catchlight
+    const ix = cx + g.x*rx*0.5, iy = cy + g.y*ry*0.3;
     sctx.save();
     sctx.beginPath(); sctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2); sctx.clip();
-    sctx.fillStyle='#efe6df'; sctx.fillRect(cx-rx, cy-ry, rx*2, ry*2);
-    const ix = cx + g.x*rx*0.55, iy = cy + g.y*ry*0.35, ir = ry*0.95;
-    sctx.fillStyle='#3a2418'; sctx.beginPath(); sctx.arc(ix, iy, ir, 0, Math.PI*2); sctx.fill();
-    sctx.fillStyle='#000';    sctx.beginPath(); sctx.arc(ix, iy, ir*0.5, 0, Math.PI*2); sctx.fill();
-    sctx.fillStyle='#fff';    sctx.beginPath(); sctx.arc(ix-ir*0.3, iy-ir*0.3, ir*0.2, 0, Math.PI*2); sctx.fill();
-    // upper lid shadow keeps it looking like an eye
-    sctx.fillStyle='rgba(30,15,10,.55)'; sctx.fillRect(cx-rx, cy-ry, rx*2, ry*0.32);
+    // eye white, shaded toward the corners
+    const gr = sctx.createRadialGradient(cx,cy,ry*0.3,cx,cy,rx);
+    gr.addColorStop(0,S.sclera); gr.addColorStop(.6,S.sclera); gr.addColorStop(1,'rgba(90,60,55,1)');
+    sctx.fillStyle=gr; sctx.fillRect(cx-rx,cy-ry,rx*2,ry*2);
+    // iris, clipped to a circle
+    sctx.save();
+    sctx.beginPath(); sctx.arc(ix,iy,ir*0.98,0,Math.PI*2); sctx.clip();
+    sctx.drawImage(ic, ix-ir, iy-ir);
+    sctx.restore();
+    // upper lid shadow over the top of the eye
+    const lg = sctx.createLinearGradient(0,cy-ry,0,cy+ry*0.2);
+    lg.addColorStop(0,'rgba(40,22,18,.75)'); lg.addColorStop(1,'rgba(40,22,18,0)');
+    sctx.fillStyle=lg; sctx.fillRect(cx-rx,cy-ry,rx*2,ry*1.2);
     sctx.restore();
   });
 }
