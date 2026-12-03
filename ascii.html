@@ -11,9 +11,9 @@
     font-family:system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-tap-highlight-color:transparent}
   body{display:flex;flex-direction:column;align-items:center;justify-content:center;
     background:radial-gradient(ellipse at 50% 40%,#15151d 0%,#07070a 70%)}
-  #stage{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;touch-action:none}
+  #stage{position:fixed;inset:0;height:100vh;height:100dvh;width:100%;display:flex;align-items:center;justify-content:center;touch-action:none}
   canvas{display:block;cursor:crosshair}
-  .bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;
+  .bar{position:fixed;left:0;right:0;bottom:0;z-index:2;background:linear-gradient(transparent,rgba(7,7,10,.85));display:flex;gap:8px;flex-wrap:wrap;justify-content:center;
     padding:10px 12px calc(12px + env(safe-area-inset-bottom));}
   button{font:inherit;font-size:13px;color:var(--fg);background:#1a1a22;border:1px solid #2c2c38;
     padding:8px 14px;border-radius:999px;cursor:pointer;min-height:36px}
@@ -41,6 +41,7 @@ const SOURCES = {
 const MODES = { mono:'White', green:'Matrix', pink:'Pink', color:'Colour' };
 const RAMP = " .,:;i1tfLCG08@";
 
+const VIEW = { x0:.08, y0:.03, s:.84 };   // zoom in on her: crop the edges
 let srcKey='photo', mode='color', img=null, S=null;
 let cols, rows, cw, ch, W, H;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -98,10 +99,12 @@ addEventListener('pointerdown', setMouse);
 addEventListener('pointerleave', ()=>mouse.active=false);
 
 // ---------- rendering ----------
+function eyesView(){ return S.eyes.map(e=>({x:(e.x-VIEW.x0)/VIEW.s, y:(e.y-VIEW.y0)/VIEW.s})); }
 function updateGaze(t){
+  const EV = eyesView();
   const r = cv.getBoundingClientRect();
   const idle = !mouse.active || t - mouse.last > 3500;
-  S.eyes.forEach((e,i)=>{
+  EV.forEach((e,i)=>{
     let tx, ty;
     if (idle){                       // lazy wandering when nobody's moving
       tx = Math.sin(t/1700 + i*.3)*.7; ty = Math.cos(t/2300)*.35;
@@ -118,10 +121,11 @@ function updateGaze(t){
 
 function drawSource(t){
   const w=src.width, h=src.height;
-  sctx.drawImage(img,0,0,w,h);
+  sctx.drawImage(img, VIEW.x0*img.naturalWidth, VIEW.y0*img.naturalHeight, VIEW.s*img.naturalWidth, VIEW.s*img.naturalHeight, 0,0,w,h);
+  const EV = eyesView();
   // repaint each eye: light sclera + a dark iris that slides toward the gaze
-  S.eyes.forEach((e,i)=>{
-    const g=eyeGaze[i], cx=e.x*w, cy=e.y*h, rx=S.rx*w*1.15, ry=S.ry*h*1.1;
+  EV.forEach((e,i)=>{
+    const g=eyeGaze[i], cx=e.x*w, cy=e.y*h, rx=S.rx/VIEW.s*w*1.15, ry=S.ry/VIEW.s*h*1.1;
     sctx.save();
     sctx.beginPath(); sctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2); sctx.clip();
     sctx.fillStyle='#efe6df'; sctx.fillRect(cx-rx, cy-ry, rx*2, ry*2);
