@@ -131,11 +131,11 @@ function eyesView(){ return S.eyes.map(e=>({x:(e.x-VIEW.x0)/VIEW.w, y:(e.y-VIEW.
 function updateGaze(t){
   const EV = eyesView();
   const r = cv.getBoundingClientRect();
-  const idle = !mouse.active || t - mouse.last > 3500;
+  const idle = !mouse.active || t - mouse.last > 1500;
   EV.forEach((e,i)=>{
     let tx, ty;
     if (idle){                       // lazy wandering when nobody's moving
-      tx = Math.sin(t/1700 + i*.3)*.7; ty = Math.cos(t/2300)*.35;
+      tx = 0; ty = 0;                // at rest: eyes exactly as in the photo
     } else {
       const ex = r.left + e.x*r.width, ey = r.top + e.y*r.height;
       const dx = mouse.x-ex, dy = mouse.y-ey, d = Math.hypot(dx,dy) || 1;
@@ -154,6 +154,7 @@ function drawSource(t){
   // move the REAL iris from the photo: lift it out, repaint the eye white, put the iris back at the gaze spot
   EV.forEach((e,i)=>{
     const g=eyeGaze[i], cx=e.x*w, cy=e.y*h;
+    if (Math.hypot(g.x,g.y) < 0.04) return;   // looking straight: leave the original photo untouched
     const rx=S.rx/VIEW.w*w, ry=S.ry/VIEW.h*h, ir=S.ir/VIEW.w*w;
     const d=Math.ceil(ir*2);
     ic.width=d; ic.height=d;
