@@ -10,9 +10,9 @@
   html,body{height:100%;background:var(--bg);color:var(--fg);overflow:hidden;
     font-family:system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-tap-highlight-color:transparent}
   body{display:flex;flex-direction:column;align-items:center;justify-content:center;
-    background:radial-gradient(ellipse at 50% 40%,#15151d 0%,#07070a 70%)}
+    background:radial-gradient(ellipse at 50% 38%,#5a5a70 0%,#34344a 38%,#1a1a26 75%,#12121a 100%)}
   #stage{position:fixed;inset:0;height:100vh;height:100dvh;width:100%;display:flex;align-items:center;justify-content:center;touch-action:none}
-  canvas{display:block;cursor:crosshair}
+  canvas{display:block;cursor:crosshair;filter:drop-shadow(0 0 14px rgba(255,255,255,.28))}
   .bar{position:fixed;left:0;right:0;bottom:0;z-index:2;background:linear-gradient(transparent,rgba(7,7,10,.85));display:flex;gap:8px;flex-wrap:wrap;justify-content:center;
     padding:10px 12px calc(12px + env(safe-area-inset-bottom));}
   button{font:inherit;font-size:13px;color:var(--fg);background:#1a1a22;border:1px solid #2c2c38;
@@ -26,6 +26,12 @@
     button{font-size:12px;padding:6px 10px;min-height:34px}
     .hint{top:max(10px,env(safe-area-inset-top))}
   }
+  body.light{background:radial-gradient(ellipse at 50% 40%,#fffdf8 0%,#efe6d8 75%);color:#2b2427}
+  body.light .hint{color:#7a6e70}
+  body.light .bar{background:linear-gradient(transparent,rgba(247,241,232,.92))}
+  body.light button{background:#fff;color:#2b2427;border-color:#d9cfc2}
+  body.light button:hover{border-color:#2b2427}
+  body.light button.on{background:#2b2427;color:#fff;border-color:#2b2427}
 </style>
 </head>
 <body>
@@ -49,6 +55,7 @@ const RAMP = " .,:;i1tfLCG08@";
 
 const VIEW = { x0:.08, y0:.03, w:.84, h:.84 };   // zoom in on her: crop the edges
 const GAZE = { x:.6, y:.35 };            // how far the iris travels (bigger on phones)
+let theme='dark';
 let srcKey='photo', mode='color', img=null, S=null;
 let cols, rows, cw, ch, W, H;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -70,7 +77,9 @@ function btn(t,on,fn){ const b=document.createElement('button'); b.textContent=t
 
 document.getElementById('save').onclick = () => {
   render(performance.now());
-  const a=document.createElement('a'); a.download='ascii-portrait.png'; a.href=cv.toDataURL('image/png'); a.click();
+  const o=document.createElement('canvas'); o.width=cv.width; o.height=cv.height; const oc=o.getContext('2d');
+  oc.fillStyle='#2a2a3a'; oc.fillRect(0,0,o.width,o.height); oc.drawImage(cv,0,0);
+  const a=document.createElement('a'); a.download='ascii-portrait.png'; a.href=o.toDataURL('image/png'); a.click();
 };
 
 // ---------- load / layout ----------
@@ -176,7 +185,8 @@ function render(t){
   smctx.drawImage(src,0,0,cols,rows);
   const data = smctx.getImageData(0,0,cols,rows).data;
 
-  ctx.fillStyle = '#07070a'; ctx.fillRect(0,0,W,H);
+  const LIGHT = theme==='light';
+  ctx.clearRect(0,0,W,H);   // page backdrop shows through
   ctx.font = `bold ${ch*0.98}px "Courier New",ui-monospace,monospace`;
   ctx.textBaseline = 'top';
 
@@ -202,17 +212,23 @@ function render(t){
       const i=(y*cols+x)*4, R=data[i], G=data[i+1], B=data[i+2];
       const k = y*cols+x;
       let l = lum[k] + (lum[k]-blur[k])*0.9;     // local contrast so eyes/lips pop
-      l = Math.pow(Math.max(0, Math.min(1, l)), 0.55);
-      l = 0.08 + l*0.92;                       // lift the shadows so nothing goes black
+      l = Math.max(0, Math.min(1, l));
+      if (LIGHT) l = Math.pow(l, 2.3) * 0.95;          // ink on paper: keep real tones so the face has body
+      else { l = Math.pow(l, 0.55); l = 0.08 + l*0.92; }                       // lift the shadows so nothing goes black
       // cursor glow: nearby cells flicker & brighten
       const d = Math.hypot((x-mx)*0.6, (y-my)*0.6);
       let glow = d < 9 ? (1-d/9) : 0;
       let li = Math.min(1, l + glow*0.25);
-      let idx = Math.round(li*n);
+      let idx = Math.round((LIGHT ? 1-li : li)*n);
       if (glow > 0.1 && Math.random() < glow*0.35) idx = Math.min(n, idx + ((Math.random()*6)|0));
       if (idx < 1) continue;
       const a = Math.min(1, 0.7 + li*0.5);
       let col;
+      if (LIGHT){
+        const ink = 1-li, aa = Math.min(1, 0.55 + ink*0.6);
+        col = mode==='color' ? `rgba(${R*.82|0},${G*.78|0},${B*.78|0},${aa})` : `rgba(40,34,36,${aa})`;
+        ctx.fillStyle = col; ctx.fillText(RAMP[idx], x*cw, y*ch); continue;
+      }
       switch(mode){
         case 'green': col = `rgba(${60+60*li|0},${120+135*li|0},${90+40*li|0},${a})`; break;
         case 'pink':  col = `rgba(244,${130+60*li|0},${170+40*li|0},${a})`; break;
@@ -227,6 +243,8 @@ function render(t){
 
 function loop(t){ if (img && img.complete && S && small.width) render(t); requestAnimationFrame(loop); }
 
+function applyTheme(){ document.body.classList.toggle('light', theme==='light'); }
+applyTheme();
 buildButtons();
 load();
 requestAnimationFrame(loop);
