@@ -98,11 +98,11 @@ function layout(){
   GAZE.x = tall ? .78 : .6; GAZE.y = tall ? .6 : .35;
   if (tall){
     const cx = .47, cy = .42;               // roughly where her face is
-    VIEW.w = .66; VIEW.h = .98;
+    VIEW.h = .98; VIEW.w = Math.min(.66, VIEW.h * a * avW / avH);   // crop sides so the portrait fills the whole screen
     VIEW.x0 = Math.max(0, Math.min(1-VIEW.w, cx - VIEW.w/2));
     VIEW.y0 = Math.max(0, Math.min(1-VIEW.h, cy - VIEW.h/2));
     cols = Math.max(60, Math.min(110, Math.floor(avW / 4.2)));
-    cwf = avW / cols; chf = cwf * 1.7; rows = Math.round(Math.min(avH, avW * a * VIEW.h / VIEW.w) / chf);
+    cwf = avW / cols; chf = cwf * 1.7; rows = Math.round(avH / chf);
   } else {
     VIEW.x0=.08; VIEW.y0=.03; VIEW.w=VIEW.h=.84;
     const size = Math.min(avW, avH / a);
