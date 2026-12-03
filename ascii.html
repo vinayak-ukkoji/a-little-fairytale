@@ -21,6 +21,11 @@
   button.on{background:var(--acc);color:#2a1620;border-color:var(--acc)}
   .hint{position:fixed;top:12px;left:0;right:0;text-align:center;font-size:12px;color:var(--dim);
     letter-spacing:.08em;pointer-events:none;transition:opacity 1s}
+  @media (max-width:600px){
+    .bar{gap:5px;padding:8px 8px calc(10px + env(safe-area-inset-bottom))}
+    button{font-size:12px;padding:6px 10px;min-height:34px}
+    .hint{top:max(10px,env(safe-area-inset-top))}
+  }
 </style>
 </head>
 <body>
@@ -41,7 +46,7 @@ const SOURCES = {
 const MODES = { mono:'White', green:'Matrix', pink:'Pink', color:'Colour' };
 const RAMP = " .,:;i1tfLCG08@";
 
-const VIEW = { x0:.08, y0:.03, s:.84 };   // zoom in on her: crop the edges
+const VIEW = { x0:.08, y0:.03, w:.84, h:.84 };   // zoom in on her: crop the edges
 let srcKey='photo', mode='color', img=null, S=null;
 let cols, rows, cw, ch, W, H;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -75,18 +80,28 @@ function load(){
 function layout(){
   const stage = document.getElementById('stage');
   const avW = stage.clientWidth, avH = stage.clientHeight;
-  const aspect = img.naturalHeight / img.naturalWidth;
-  const size = Math.min(avW, avH / aspect);
-  cols = Math.max(60, Math.min(170, Math.floor(size / 4.6)));
-  const cwf = size / cols;               // cell width in css px
-  const chf = cwf * 1.7;                 // cell height
-  rows = Math.round(size * aspect / chf);
+  const a = img.naturalHeight / img.naturalWidth;
+  const tall = avH / avW > 1.15;           // phones in portrait: fill the whole screen
+  let cwf, chf, cssW, cssH;
+  if (tall){
+    const cx = .47, cy = .42;               // roughly where her face is
+    VIEW.w = .66; VIEW.h = .98;
+    VIEW.x0 = Math.max(0, Math.min(1-VIEW.w, cx - VIEW.w/2));
+    VIEW.y0 = Math.max(0, Math.min(1-VIEW.h, cy - VIEW.h/2));
+    cols = Math.max(60, Math.min(110, Math.floor(avW / 4.2)));
+    cwf = avW / cols; chf = cwf * 1.7; rows = Math.round(Math.min(avH, avW * a * VIEW.h / VIEW.w) / chf);
+  } else {
+    VIEW.x0=.08; VIEW.y0=.03; VIEW.w=VIEW.h=.84;
+    const size = Math.min(avW, avH / a);
+    cols = Math.max(60, Math.min(170, Math.floor(size / 4.6)));
+    cwf = size / cols; chf = cwf * 1.7; rows = Math.round(size * a / chf);
+  }
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   cw = cwf; ch = chf; W = cols*cw; H = rows*ch;
   cv.style.width = W+'px'; cv.style.height = H+'px';
   cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  src.width = 640; src.height = Math.round(640*aspect);
+  src.width = 640; src.height = Math.round(640*H/W);
   small.width = cols; small.height = rows;
 }
 addEventListener('resize', () => img && img.complete && layout());
@@ -96,10 +111,10 @@ function setMouse(e){ mouse.x=e.clientX; mouse.y=e.clientY; mouse.active=true; m
   document.getElementById('hint').style.opacity=0; }
 addEventListener('pointermove', setMouse);
 addEventListener('pointerdown', setMouse);
-addEventListener('pointerleave', ()=>mouse.active=false);
+addEventListener('pointerleave', e=>{ if(e.pointerType==='mouse') mouse.active=false; });
 
 // ---------- rendering ----------
-function eyesView(){ return S.eyes.map(e=>({x:(e.x-VIEW.x0)/VIEW.s, y:(e.y-VIEW.y0)/VIEW.s})); }
+function eyesView(){ return S.eyes.map(e=>({x:(e.x-VIEW.x0)/VIEW.w, y:(e.y-VIEW.y0)/VIEW.h})); }
 function updateGaze(t){
   const EV = eyesView();
   const r = cv.getBoundingClientRect();
@@ -121,11 +136,11 @@ function updateGaze(t){
 
 function drawSource(t){
   const w=src.width, h=src.height;
-  sctx.drawImage(img, VIEW.x0*img.naturalWidth, VIEW.y0*img.naturalHeight, VIEW.s*img.naturalWidth, VIEW.s*img.naturalHeight, 0,0,w,h);
+  sctx.drawImage(img, VIEW.x0*img.naturalWidth, VIEW.y0*img.naturalHeight, VIEW.w*img.naturalWidth, VIEW.h*img.naturalHeight, 0,0,w,h);
   const EV = eyesView();
   // repaint each eye: light sclera + a dark iris that slides toward the gaze
   EV.forEach((e,i)=>{
-    const g=eyeGaze[i], cx=e.x*w, cy=e.y*h, rx=S.rx/VIEW.s*w*1.15, ry=S.ry/VIEW.s*h*1.1;
+    const g=eyeGaze[i], cx=e.x*w, cy=e.y*h, rx=S.rx/VIEW.w*w*1.15, ry=S.ry/VIEW.h*h*1.1;
     sctx.save();
     sctx.beginPath(); sctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2); sctx.clip();
     sctx.fillStyle='#efe6df'; sctx.fillRect(cx-rx, cy-ry, rx*2, ry*2);
