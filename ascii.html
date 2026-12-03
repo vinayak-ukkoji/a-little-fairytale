@@ -108,26 +108,29 @@ function updateGaze(t){
     } else {
       const ex = r.left + e.x*r.width, ey = r.top + e.y*r.height;
       const dx = mouse.x-ex, dy = mouse.y-ey, d = Math.hypot(dx,dy) || 1;
-      const k = Math.min(1, d/(r.width*.35));
+      const k = Math.min(1, d/(r.width*.18));
       tx = dx/d*k; ty = dy/d*k;
     }
-    eyeGaze[i].x += (tx-eyeGaze[i].x)*.18;
-    eyeGaze[i].y += (ty-eyeGaze[i].y)*.18;
+    eyeGaze[i].x += (tx-eyeGaze[i].x)*.28;
+    eyeGaze[i].y += (ty-eyeGaze[i].y)*.28;
   });
 }
 
 function drawSource(t){
   const w=src.width, h=src.height;
   sctx.drawImage(img,0,0,w,h);
-  // slide the iris/pupil toward the gaze: sample the photo shifted, clipped to each eye
-  const maxX = S.rx*w*.42, maxY = S.ry*h*.35;
+  // repaint each eye: light sclera + a dark iris that slides toward the gaze
   S.eyes.forEach((e,i)=>{
-    const g=eyeGaze[i], dx=g.x*maxX, dy=g.y*maxY;
+    const g=eyeGaze[i], cx=e.x*w, cy=e.y*h, rx=S.rx*w*1.15, ry=S.ry*h*1.1;
     sctx.save();
-    sctx.beginPath();
-    sctx.ellipse(e.x*w, e.y*h, S.rx*w, S.ry*h, 0, 0, Math.PI*2);
-    sctx.clip();
-    sctx.drawImage(img, dx, dy, w, h);
+    sctx.beginPath(); sctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2); sctx.clip();
+    sctx.fillStyle='#efe6df'; sctx.fillRect(cx-rx, cy-ry, rx*2, ry*2);
+    const ix = cx + g.x*rx*0.55, iy = cy + g.y*ry*0.35, ir = ry*0.95;
+    sctx.fillStyle='#3a2418'; sctx.beginPath(); sctx.arc(ix, iy, ir, 0, Math.PI*2); sctx.fill();
+    sctx.fillStyle='#000';    sctx.beginPath(); sctx.arc(ix, iy, ir*0.5, 0, Math.PI*2); sctx.fill();
+    sctx.fillStyle='#fff';    sctx.beginPath(); sctx.arc(ix-ir*0.3, iy-ir*0.3, ir*0.2, 0, Math.PI*2); sctx.fill();
+    // upper lid shadow keeps it looking like an eye
+    sctx.fillStyle='rgba(30,15,10,.55)'; sctx.fillRect(cx-rx, cy-ry, rx*2, ry*0.32);
     sctx.restore();
   });
 }
