@@ -38,8 +38,6 @@
 <div class="hint" id="hint">move your cursor — she's watching 👀</div>
 <div id="stage"><canvas id="c"></canvas></div>
 <div class="bar">
-  <span id="srcs"></span>
-  <span id="modes"></span>
   <button id="save">⬇ Save PNG</button>
 </div>
 
@@ -48,9 +46,7 @@
 const EYES = [{x:.400,y:.296},{x:.522,y:.281}];   // iris centres in the photo (fractions)
 const SOURCES = {
   photo: { label:'Portrait', src:'her.jpg',      eyes:EYES, rx:.033, ry:.0145, ir:.019, sclera:'#cdbfb8' },
-  deco:  { label:'Art Deco', src:'her-deco.jpg', eyes:EYES, rx:.033, ry:.0145, ir:.019, sclera:'#dcc8b0' },
 };
-const MODES = { color:'Colour', mono:'B&W' };
 const RAMP = " .,:;i1tfLCG08@";
 
 const VIEW = { x0:.08, y0:.03, w:.84, h:.84 };   // zoom in on her: crop the edges
@@ -67,13 +63,7 @@ const mouse = { x:null, y:null, active:false, last:0 };
 let eyeGaze = [{x:0,y:0},{x:0,y:0}];   // smoothed gaze offsets (fractions of image width)
 
 // ---------- UI ----------
-function buildButtons(){
-  const s = document.getElementById('srcs'), m = document.getElementById('modes');
-  s.innerHTML = m.innerHTML = '';
-  for (const k in MODES){ m.append(btn(MODES[k], k===mode, ()=>{mode=k; buildButtons();})); }
-  for (const k in SOURCES){ s.append(btn(SOURCES[k].label, k===srcKey, ()=>{srcKey=k; load();})); }
-}
-function btn(t,on,fn){ const b=document.createElement('button'); b.textContent=t; if(on)b.className='on'; b.onclick=()=>{fn();buildButtons();}; return b; }
+function buildButtons(){}
 
 document.getElementById('save').onclick = () => {
   render(performance.now());
