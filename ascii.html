@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ASCII Portrait</title>
 <style>
-  :root{ --bg:#07070a; --fg:#e9e9ef; --dim:#7b7b88; --acc:#f4b6c9; }
+  :root{ --bg:#07070a; --fg:#e9e9ef; --dim:#7b7b88; --acc:#f2f2f2; }
   *{box-sizing:border-box;margin:0}
   html,body{height:100%;background:var(--bg);color:var(--fg);overflow:hidden;
     font-family:system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-tap-highlight-color:transparent}
@@ -18,7 +18,7 @@
   button{font:inherit;font-size:13px;color:var(--fg);background:#1a1a22;border:1px solid #2c2c38;
     padding:8px 14px;border-radius:999px;cursor:pointer;min-height:36px}
   button:hover{border-color:var(--acc)}
-  button.on{background:var(--acc);color:#2a1620;border-color:var(--acc)}
+  button.on{background:var(--acc);color:#111;border-color:var(--acc)}
   .hint{position:fixed;top:12px;left:0;right:0;text-align:center;font-size:12px;color:var(--dim);
     letter-spacing:.08em;pointer-events:none;transition:opacity 1s}
   @media (max-width:600px){
@@ -33,7 +33,6 @@
 <div id="stage"><canvas id="c"></canvas></div>
 <div class="bar">
   <span id="srcs"></span>
-  <span id="modes"></span>
   <button id="save">⬇ Save PNG</button>
 </div>
 
@@ -48,7 +47,7 @@ const MODES = { mono:'White', green:'Matrix', pink:'Pink', color:'Colour' };
 const RAMP = " .,:;i1tfLCG08@";
 
 const VIEW = { x0:.08, y0:.03, w:.84, h:.84 };   // zoom in on her: crop the edges
-let srcKey='photo', mode='color', img=null, S=null;
+let srcKey='photo', mode='mono', img=null, S=null;
 let cols, rows, cw, ch, W, H;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const src = document.createElement('canvas'), sctx = src.getContext('2d', {willReadFrequently:true});
@@ -60,10 +59,9 @@ let eyeGaze = [{x:0,y:0},{x:0,y:0}];   // smoothed gaze offsets (fractions of im
 
 // ---------- UI ----------
 function buildButtons(){
-  const s = document.getElementById('srcs'), m = document.getElementById('modes');
-  s.innerHTML = m.innerHTML = '';
+  const s = document.getElementById('srcs');
+  s.innerHTML = '';
   for (const k in SOURCES){ s.append(btn(SOURCES[k].label, k===srcKey, ()=>{srcKey=k; load();})); }
-  for (const k in MODES){ m.append(btn(MODES[k], k===mode, ()=>{mode=k; buildButtons();})); }
 }
 function btn(t,on,fn){ const b=document.createElement('button'); b.textContent=t; if(on)b.className='on'; b.onclick=()=>{fn();buildButtons();}; return b; }
 
@@ -200,7 +198,7 @@ function render(t){
       const i=(y*cols+x)*4, R=data[i], G=data[i+1], B=data[i+2];
       const k = y*cols+x;
       let l = lum[k] + (lum[k]-blur[k])*0.9;     // local contrast so eyes/lips pop
-      l = Math.pow(Math.max(0, Math.min(1, l)), 0.62);
+      l = Math.pow(Math.max(0, Math.min(1, l)), 0.55);
       l = 0.08 + l*0.92;                       // lift the shadows so nothing goes black
       // cursor glow: nearby cells flicker & brighten
       const d = Math.hypot((x-mx)*0.6, (y-my)*0.6);
@@ -209,13 +207,13 @@ function render(t){
       let idx = Math.round(li*n);
       if (glow > 0.1 && Math.random() < glow*0.35) idx = Math.min(n, idx + ((Math.random()*6)|0));
       if (idx < 1) continue;
-      const a = Math.min(1, 0.6 + li*0.6);
+      const a = Math.min(1, 0.7 + li*0.5);
       let col;
       switch(mode){
         case 'green': col = `rgba(${60+60*li|0},${120+135*li|0},${90+40*li|0},${a})`; break;
         case 'pink':  col = `rgba(244,${130+60*li|0},${170+40*li|0},${a})`; break;
         case 'color': { const b=1.5; col = `rgba(${Math.min(255,R*b)|0},${Math.min(255,G*b)|0},${Math.min(255,B*b)|0},${a})`; break; }
-        default:      col = `rgba(235,235,245,${a})`;
+        default:      { const v = 150 + 105*li | 0; col = `rgba(${v},${v},${v},${a})`; }
       }
       ctx.fillStyle = (glow>0.5 && mode!=='color') ? `rgba(255,255,255,${a})` : col;
       ctx.fillText(RAMP[idx], x*cw, y*ch);
