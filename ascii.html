@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Portrait</title>
+<style>
+  :root{ --bg:#07070a; --fg:#e9e9ef; --dim:#7b7b88; --acc:#f4b6c9; }
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;background:var(--bg);color:var(--fg);overflow:hidden;
+    font-family:system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-tap-highlight-color:transparent}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 40%,#15151d 0%,#07070a 70%)}
+  #stage{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;touch-action:none}
+  canvas{display:block;cursor:crosshair}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;
+    padding:10px 12px calc(12px + env(safe-area-inset-bottom));}
+  button{font:inherit;font-size:13px;color:var(--fg);background:#1a1a22;border:1px solid #2c2c38;
+    padding:8px 14px;border-radius:999px;cursor:pointer;min-height:36px}
+  button:hover{border-color:var(--acc)}
+  button.on{background:var(--acc);color:#2a1620;border-color:var(--acc)}
+  .hint{position:fixed;top:12px;left:0;right:0;text-align:center;font-size:12px;color:var(--dim);
+    letter-spacing:.08em;pointer-events:none;transition:opacity 1s}
+</style>
+</head>
+<body>
+<div class="hint" id="hint">move your cursor — she's watching 👀</div>
+<div id="stage"><canvas id="c"></canvas></div>
+<div class="bar">
+  <span id="srcs"></span>
+  <span id="modes"></span>
+  <button id="save">⬇ Save PNG</button>
+</div>
+
+<script>
+// ---------- config ----------
+const SOURCES = {
+  photo: { label:'Portrait', src:'her.jpg',      eyes:[{x:.396,y:.296},{x:.522,y:.283}], rx:.040, ry:.024 },
+  deco:  { label:'Art Deco', src:'her-deco.jpg', eyes:[{x:.376,y:.284},{x:.527,y:.281}], rx:.040, ry:.024 },
+};
+const MODES = { mono:'White', green:'Matrix', pink:'Pink', color:'Colour' };
+const RAMP = " .:-=+*#%@";
+
+let srcKey='photo', mode='mono', img=null, S=null;
+let cols, rows, cw, ch, W, H;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const src = document.createElement('canvas'), sctx = src.getContext('2d', {willReadFrequently:true});
+const small = document.createElement('canvas'), smctx = small.getContext('2d', {willReadFrequently:true});
+
+const mouse = { x:null, y:null, active:false, last:0 };
+let eyeGaze = [{x:0,y:0},{x:0,y:0}];   // smoothed gaze offsets (fractions of image width)
+
+// ---------- UI ----------
+function buildButtons(){
+  const s = document.getElementById('srcs'), m = document.getElementById('modes');
+  s.innerHTML = m.innerHTML = '';
+  for (const k in SOURCES){ s.append(btn(SOURCES[k].label, k===srcKey, ()=>{srcKey=k; load();})); }
+  for (const k in MODES){ m.append(btn(MODES[k], k===mode, ()=>{mode=k; buildButtons();})); }
+}
+function btn(t,on,fn){ const b=document.createElement('button'); b.textContent=t; if(on)b.className='on'; b.onclick=()=>{fn();buildButtons();}; return b; }
+
+document.getElementById('save').onclick = () => {
+  render(performance.now());
+  const a=document.createElement('a'); a.download='ascii-portrait.png'; a.href=cv.toDataURL('image/png'); a.click();
+};
+
+// ---------- load / layout ----------
+function load(){
+  S = SOURCES[srcKey];
+  img = new Image();
+  img.onload = layout;
+  img.src = S.src;
+}
+function layout(){
+  const stage = document.getElementById('stage');
+  const avW = stage.clientWidth, avH = stage.clientHeight;
+  const aspect = img.naturalHeight / img.naturalWidth;
+  const size = Math.min(avW, avH / aspect);
+  cols = Math.max(60, Math.min(170, Math.floor(size / 5.2)));
+  const cwf = size / cols;               // cell width in css px
+  const chf = cwf * 1.7;                 // cell height
+  rows = Math.round(size * aspect / chf);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cw = cwf; ch = chf; W = cols*cw; H = rows*ch;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  src.width = 640; src.height = Math.round(640*aspect);
+  small.width = cols; small.height = rows;
+}
+addEventListener('resize', () => img && img.complete && layout());
+
+// ---------- input ----------
+function setMouse(e){ mouse.x=e.clientX; mouse.y=e.clientY; mouse.active=true; mouse.last=performance.now();
+  document.getElementById('hint').style.opacity=0; }
+addEventListener('pointermove', setMouse);
+addEventListener('pointerdown', setMouse);
+addEventListener('pointerleave', ()=>mouse.active=false);
+
+// ---------- rendering ----------
+function updateGaze(t){
+  const r = cv.getBoundingClientRect();
+  const idle = !mouse.active || t - mouse.last > 3500;
+  S.eyes.forEach((e,i)=>{
+    let tx, ty;
+    if (idle){                       // lazy wandering when nobody's moving
+      tx = Math.sin(t/1700 + i*.3)*.7; ty = Math.cos(t/2300)*.35;
+    } else {
+      const ex = r.left + e.x*r.width, ey = r.top + e.y*r.height;
+      const dx = mouse.x-ex, dy = mouse.y-ey, d = Math.hypot(dx,dy) || 1;
+      const k = Math.min(1, d/(r.width*.35));
+      tx = dx/d*k; ty = dy/d*k;
+    }
+    eyeGaze[i].x += (tx-eyeGaze[i].x)*.18;
+    eyeGaze[i].y += (ty-eyeGaze[i].y)*.18;
+  });
+}
+
+function drawSource(t){
+  const w=src.width, h=src.height;
+  sctx.drawImage(img,0,0,w,h);
+  // slide the iris/pupil toward the gaze: sample the photo shifted, clipped to each eye
+  const maxX = S.rx*w*.42, maxY = S.ry*h*.35;
+  S.eyes.forEach((e,i)=>{
+    const g=eyeGaze[i], dx=g.x*maxX, dy=g.y*maxY;
+    sctx.save();
+    sctx.beginPath();
+    sctx.ellipse(e.x*w, e.y*h, S.rx*w, S.ry*h, 0, 0, Math.PI*2);
+    sctx.clip();
+    sctx.drawImage(img, dx, dy, w, h);
+    sctx.restore();
+  });
+}
+
+function render(t){
+  updateGaze(t);
+  drawSource(t);
+  smctx.imageSmoothingEnabled = true; smctx.imageSmoothingQuality='high';
+  smctx.drawImage(src,0,0,cols,rows);
+  const data = smctx.getImageData(0,0,cols,rows).data;
+
+  ctx.fillStyle = '#07070a'; ctx.fillRect(0,0,W,H);
+  ctx.font = `${ch*0.98}px "Courier New",ui-monospace,monospace`;
+  ctx.textBaseline = 'top';
+
+  const r = cv.getBoundingClientRect();
+  const mx = mouse.active ? (mouse.x-r.left)/cw : -999, my = mouse.active ? (mouse.y-r.top)/ch : -999;
+  const n = RAMP.length-1;
+  // auto-levels: stretch the 4th..99th percentile of brightness to 0..1 so faces pop
+  const hist = new Uint32Array(256); let cnt = 0;
+  for (let y=(rows*.1)|0; y<rows*.75; y++) for (let x=(cols*.25)|0; x<cols*.75; x++){
+    const j=(y*cols+x)*4; hist[(0.2126*data[j]+0.7152*data[j+1]+0.0722*data[j+2])|0]++; cnt++; }
+  let lo=0, hi=255, acc=0;
+  for (let v=0;v<256;v++){ acc+=hist[v]; if(acc>=cnt*.03){lo=v;break;} }
+  acc=0; for (let v=255;v>=0;v--){ acc+=hist[v]; if(acc>=cnt*.03){hi=v;break;} }
+  const span = Math.max(40, hi-lo);
+  const lum = new Float32Array(cols*rows), blur = new Float32Array(cols*rows), tmp = new Float32Array(cols*rows);
+  for (let i=0;i<cols*rows;i++){ const j=i*4; lum[i]=Math.max(0,Math.min(1,((0.2126*data[j]+0.7152*data[j+1]+0.0722*data[j+2])-lo)/span)); }
+  const R_=3;
+  for (let y=0;y<rows;y++) for (let x=0;x<cols;x++){ let a=0,c=0; for(let k=-R_;k<=R_;k++){const xx=x+k; if(xx>=0&&xx<cols){a+=lum[y*cols+xx];c++;}} tmp[y*cols+x]=a/c; }
+  for (let y=0;y<rows;y++) for (let x=0;x<cols;x++){ let a=0,c=0; for(let k=-R_;k<=R_;k++){const yy=y+k; if(yy>=0&&yy<rows){a+=tmp[yy*cols+x];c++;}} blur[y*cols+x]=a/c; }
+
+  for (let y=0; y<rows; y++){
+    for (let x=0; x<cols; x++){
+      const i=(y*cols+x)*4, R=data[i], G=data[i+1], B=data[i+2];
+      const k = y*cols+x;
+      let l = lum[k] + (lum[k]-blur[k])*1.6;     // local contrast so eyes/lips pop
+      l = Math.pow(Math.max(0, Math.min(1, l)), 0.7);
+      // cursor glow: nearby cells flicker & brighten
+      const d = Math.hypot((x-mx)*0.6, (y-my)*0.6);
+      let glow = d < 9 ? (1-d/9) : 0;
+      let li = Math.min(1, l + glow*0.25);
+      let idx = Math.round(li*n);
+      if (glow > 0.1 && Math.random() < glow*0.35) idx = Math.min(n, idx + ((Math.random()*6)|0));
+      if (idx < 1) continue;
+      const a = Math.min(1, 0.25 + li*0.9);
+      let col;
+      switch(mode){
+        case 'green': col = `rgba(${40*li|0},${255*li|0},${90*li|0},${a})`; break;
+        case 'pink':  col = `rgba(244,${130+60*li|0},${170+40*li|0},${a})`; break;
+        case 'color': { const b=1.25; col = `rgba(${Math.min(255,R*b)|0},${Math.min(255,G*b)|0},${Math.min(255,B*b)|0},${a})`; break; }
+        default:      col = `rgba(235,235,245,${a})`;
+      }
+      ctx.fillStyle = glow>0.3 ? `rgba(255,255,255,${a})` : col;
+      ctx.fillText(RAMP[idx], x*cw, y*ch);
+    }
+  }
+}
+
+function loop(t){ if (img && img.complete && S && small.width) render(t); requestAnimationFrame(loop); }
+
+buildButtons();
+load();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
