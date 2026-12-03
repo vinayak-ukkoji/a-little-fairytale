@@ -33,23 +33,26 @@
   body.light button:hover{border-color:#2b2427}
   body.light button.on{background:#2b2427;color:#fff;border-color:#2b2427}
   /* ---- intro game ---- */
-  #stage{transition:filter 1.8s ease, opacity 1.8s ease, transform 1.8s ease}
+  #stage{transition:filter 2.6s ease, opacity 2.2s ease, transform 2.6s ease}
   body.locked #stage{filter:blur(18px);opacity:.0;transform:scale(1.06)}
   body.locked .hint{opacity:0!important}
   #game{position:fixed;inset:0;z-index:10;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;
     background:radial-gradient(ellipse at 50% 30%,#fff7fb 0%,#fbe4ec 55%,#e6dcf7 100%);
-    font-family:'Quicksand',system-ui,-apple-system,'Segoe UI',sans-serif;color:#5a4560;transition:opacity 1.1s ease}
+    font-family:'Quicksand',system-ui,-apple-system,'Segoe UI',sans-serif;color:#5a4560;transition:opacity 1.8s ease}
   #game.done{opacity:0;pointer-events:none}
   #game .top{position:absolute;top:max(18px,env(safe-area-inset-top));left:0;right:0;text-align:center;padding:0 18px}
   #game h1{font-size:clamp(20px,5vw,30px);font-weight:600;margin-bottom:6px}
   #game p{font-size:14px;color:#7d6a84}
   #bar{width:min(300px,70vw);height:12px;margin:14px auto 6px;border-radius:99px;background:#fff;border:1px solid #f4b6c9;overflow:hidden}
-  #fill{height:100%;width:0;background:linear-gradient(90deg,#f4b6c9,#e87aa0,#d4a94f);transition:width .25s}
+  #fill{height:100%;width:0;background:linear-gradient(90deg,#f4b6c9,#e87aa0,#d4a94f);transition:width .7s cubic-bezier(.3,.7,.3,1)}
   #count{font-weight:600;font-size:15px}
   .star{position:absolute;bottom:-70px;line-height:1;cursor:pointer;will-change:transform;filter:drop-shadow(0 2px 6px rgba(212,169,79,.5));
-    animation:rise linear forwards;padding:10px}
-  @keyframes rise{to{transform:translateY(calc(-100vh - 140px)) rotate(40deg)}}
-  .pop{position:absolute;pointer-events:none;font-size:18px;animation:burst .7s ease-out forwards}
+    animation:rise linear forwards;padding:14px}
+  .star i{display:block;font-style:normal;animation:sway ease-in-out infinite alternate,twinkle 2.4s ease-in-out infinite}
+  @keyframes sway{from{transform:translateX(-18px) rotate(-8deg)}to{transform:translateX(18px) rotate(8deg)}}
+  @keyframes twinkle{0%,100%{filter:brightness(1)}50%{filter:brightness(1.25)}}
+  @keyframes rise{from{opacity:0}8%{opacity:1}92%{opacity:1}to{opacity:0;transform:translateY(calc(-100vh - 160px))}}
+  .pop{position:absolute;pointer-events:none;font-size:18px;animation:burst 1.1s cubic-bezier(.2,.7,.3,1) forwards}
   @keyframes burst{from{opacity:1;transform:translate(0,0) scale(1)}to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
   #skip{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12px;color:#a595ab;cursor:pointer}
   #unlock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(28px,8vw,52px);font-weight:600;
@@ -303,27 +306,28 @@ function loop(t){ if (img && img.complete && S && small.width) render(t); reques
   function pop(x,y){
     for(let i=0;i<8;i++){ const e=document.createElement('div'); e.className='pop'; e.textContent=['✨','⭐','💖'][i%3];
       const a=Math.random()*6.28, d=40+Math.random()*50; e.style.left=x+'px'; e.style.top=y+'px';
-      e.style.setProperty('--dx',Math.cos(a)*d+'px'); e.style.setProperty('--dy',Math.sin(a)*d+'px'); game.append(e); setTimeout(()=>e.remove(),750); }
+      e.style.setProperty('--dx',Math.cos(a)*d+'px'); e.style.setProperty('--dy',Math.sin(a)*d+'px'); game.append(e); setTimeout(()=>e.remove(),1150); }
   }
   function spawn(){
     if(over) return;
-    const st=document.createElement('div'); st.className='star'; st.textContent=['⭐','🌟','✨'][(Math.random()*3)|0];
+    const st=document.createElement('div'); st.className='star'; st.innerHTML='<i>'+['⭐','🌟','✨'][(Math.random()*3)|0]+'</i>';
     const size=44+Math.random()*26; st.style.fontSize=size+'px';
     st.style.left=Math.random()*(innerWidth-size-20)+'px';
-    st.style.animationDuration=(3.6+Math.random()*2.6)+'s';
+    st.style.animationDuration=(9+Math.random()*4)+'s';
+    st.firstChild.style.animationDuration=(2.2+Math.random()*1.6)+'s,2.4s';
     st.addEventListener('pointerdown',e=>{ e.preventDefault(); if(st.dataset.hit||over) return; st.dataset.hit=1;
       const r=st.getBoundingClientRect(); pop(r.left+r.width/2,r.top+r.height/2); st.remove(); got++;
       fill.style.width=(got/GOAL*100)+'%'; count.textContent=got+' / '+GOAL;
       if(navigator.vibrate) navigator.vibrate(15);
       if(got>=GOAL) win(); });
-    st.addEventListener('animationend',()=>st.remove());
+    st.addEventListener('animationend',e=>{ if(e.target===st) st.remove(); });
     game.append(st);
   }
   function win(){ over=true; clearInterval(timer); game.classList.add('win');
-    setTimeout(reveal,900); }
+    setTimeout(reveal,1600); }
   function reveal(){ over=true; clearInterval(timer); game.classList.add('done'); document.body.classList.remove('locked');
-    setTimeout(()=>game.remove(),1300); }
-  timer=setInterval(spawn,650); spawn();
+    setTimeout(()=>game.remove(),2000); }
+  timer=setInterval(spawn,1500); spawn(); setTimeout(spawn,600);
   document.getElementById('skip').onclick=reveal;
 })();
 
